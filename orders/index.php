@@ -20,16 +20,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
     $statusValid = ["PENDING", "PROSES", "SELESAI", "BATAL"];
 
     if ($id <= 0 || !in_array($statusBaru, $statusValid, true)) {
-
         $error = "Data pesanan atau status tidak valid.";
-
     } else {
-
         try {
-
             $pdo->beginTransaction();
 
-            // Mengunci data pesanan agar tidak diproses bersamaan
             $stmt = $pdo->prepare("
                 SELECT id, status
                 FROM orders
@@ -46,74 +41,54 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
 
             $statusLama = strtoupper($order["status"]);
 
-            // Jika status tidak berubah
             if ($statusLama === $statusBaru) {
-
                 $pesan = "Status pesanan tidak mengalami perubahan.";
-
             }
 
-            // Pesanan yang sudah selesai tidak dapat diubah lagi
             elseif ($statusLama === "SELESAI") {
-
                 throw new Exception(
                     "Pesanan yang sudah selesai tidak dapat diubah lagi."
                 );
-
             }
 
-            // Pesanan yang sudah dibatalkan tidak dapat diproses kembali
             elseif ($statusLama === "BATAL") {
-
                 throw new Exception(
-                    "Pesanan yang sudah dibatalkan tidak dapat diubah lagi."
+                    "Pesanan yang sudah dibatalkan tidak dapat diproses kembali."
                 );
-
             }
 
-            // Pesanan yang sudah diproses tidak boleh dikembalikan
-            // ke PENDING atau dibatalkan tanpa pengembalian stok
             elseif (
                 $statusLama === "PROSES" &&
                 in_array($statusBaru, ["PENDING", "BATAL"], true)
             ) {
-
                 throw new Exception(
                     "Pesanan sudah diproses dan stok sudah dikurangi. Status tidak dapat dikembalikan ke Menunggu atau Dibatalkan."
                 );
-
             }
 
-            // PENDING hanya boleh menjadi PROSES atau BATAL
             elseif (
                 $statusLama === "PENDING" &&
                 !in_array($statusBaru, ["PROSES", "BATAL"], true)
             ) {
-
                 throw new Exception(
                     "Pesanan yang masih menunggu harus diproses atau dibatalkan terlebih dahulu."
                 );
-
             }
 
-            // PROSES hanya boleh menjadi SELESAI
             elseif (
                 $statusLama === "PROSES" &&
                 $statusBaru !== "SELESAI"
             ) {
-
                 throw new Exception("Perubahan status tidak diperbolehkan.");
-
             }
 
             // ========================================
             // PENDING MENJADI PROSES
-            // OTOMATIS MENGURANGI STOK BAHAN BAKU
+            // OTOMATIS MENGURANGI STOK
             // ========================================
 
             elseif ($statusLama === "PENDING" && $statusBaru === "PROSES") {
 
-                // Pastikan akun pencatat transaksi tersedia
                 $stmtUser = $pdo->prepare("
                     SELECT id
                     FROM users
@@ -142,7 +117,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                     );
                 }
 
-                // Periksa apakah pesanan memiliki item
+                // Periksa detail pesanan
                 $stmtItem = $pdo->prepare("
                     SELECT COUNT(*)
                     FROM order_items
@@ -156,17 +131,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                     );
                 }
 
-                // Periksa menu yang belum memiliki resep
+                // Periksa menu tanpa resep
                 $stmtResep = $pdo->prepare("
                     SELECT
                         oi.menu_id,
                         COALESCE(m.nama, 'Menu tidak ditemukan') AS nama_menu,
                         COUNT(r.id) AS jumlah_resep
                     FROM order_items oi
-                    LEFT JOIN menu m
-                        ON oi.menu_id = m.id
-                    LEFT JOIN recipes r
-                        ON oi.menu_id = r.menu_id
+                    LEFT JOIN menu m ON oi.menu_id = m.id
+                    LEFT JOIN recipes r ON oi.menu_id = r.menu_id
                     WHERE oi.order_id = ?
                     GROUP BY oi.menu_id, m.nama
                     HAVING COUNT(r.id) = 0
@@ -176,7 +149,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                 $menuTanpaResep = $stmtResep->fetchAll(PDO::FETCH_ASSOC);
 
                 if (!empty($menuTanpaResep)) {
-
                     $namaMenu = array_column(
                         $menuTanpaResep,
                         "nama_menu"
@@ -189,7 +161,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                     );
                 }
 
-                // Hitung kebutuhan bahan berdasarkan jumlah pesanan
+                // Hitung kebutuhan bahan dari resep
                 $sqlBahan = "
                     SELECT
                         r.ingredient_id,
@@ -197,15 +169,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                         i.satuan,
                         SUM(oi.jumlah * r.jumlah_bahan) AS total_kebutuhan
                     FROM order_items oi
-                    INNER JOIN recipes r
-                        ON oi.menu_id = r.menu_id
-                    INNER JOIN ingredients i
-                        ON r.ingredient_id = i.id
+                    INNER JOIN recipes r ON oi.menu_id = r.menu_id
+                    INNER JOIN ingredients i ON r.ingredient_id = i.id
                     WHERE oi.order_id = ?
-                    GROUP BY
-                        r.ingredient_id,
-                        i.nama,
-                        i.satuan
+                    GROUP BY r.ingredient_id, i.nama, i.satuan
                 ";
 
                 $stmtBahan = $pdo->prepare($sqlBahan);
@@ -219,7 +186,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                     );
                 }
 
-                // Periksa seluruh stok sebelum melakukan pengurangan
+                // Periksa seluruh stok sebelum pengurangan
                 foreach ($daftarBahan as $bahan) {
 
                     $kebutuhan = (float) $bahan["total_kebutuhan"];
@@ -232,16 +199,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                         );
                     }
 
-                    // Kunci baris bahan baku
                     $stmtStok = $pdo->prepare("
                         SELECT stok
                         FROM ingredients
                         WHERE id = ?
                         FOR UPDATE
                     ");
-                    $stmtStok->execute([
-                        $bahan["ingredient_id"]
-                    ]);
+                    $stmtStok->execute([$bahan["ingredient_id"]]);
 
                     $stokSekarang = $stmtStok->fetchColumn();
 
@@ -254,7 +218,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                     }
 
                     if ((float) $stokSekarang + 0.000001 < $kebutuhan) {
-
                         throw new Exception(
                             "Stok " . $bahan["nama_bahan"] .
                             " tidak mencukupi. Stok tersedia: " .
@@ -265,7 +228,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                     }
                 }
 
-                // Semua stok mencukupi, lakukan pengurangan
+                // Kurangi stok dan catat transaksi
                 foreach ($daftarBahan as $bahan) {
 
                     $ingredientId = (int) $bahan["ingredient_id"];
@@ -291,7 +254,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                         );
                     }
 
-                    // Simpan riwayat pengeluaran stok
                     $stmtTransaksi = $pdo->prepare("
                         INSERT INTO stock_transactions
                         (
@@ -316,7 +278,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                     ]);
                 }
 
-                // Perbarui status setelah seluruh stok berhasil dikurangi
                 $stmtUpdate = $pdo->prepare("
                     UPDATE orders
                     SET status = 'PROSES',
@@ -326,7 +287,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                 $stmtUpdate->execute([$id]);
 
                 $pesan = "Pesanan berhasil diproses. Stok bahan baku otomatis dikurangi sesuai resep.";
-
             }
 
             // ========================================
@@ -344,7 +304,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                 $stmtUpdate->execute([$id]);
 
                 $pesan = "Pesanan berhasil dibatalkan.";
-
             }
 
             // ========================================
@@ -362,7 +321,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
                 $stmtUpdate->execute([$id]);
 
                 $pesan = "Pesanan berhasil diselesaikan.";
-
             }
 
             else {
@@ -387,7 +345,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ubah_status"])) {
 // ========================================
 
 try {
-
     $sql = "
         SELECT
             o.id,
@@ -405,7 +362,6 @@ try {
     $pesanan = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 } catch (PDOException $e) {
-
     $pesanan = [];
     $error = "Gagal mengambil data pesanan: " . $e->getMessage();
 }
@@ -422,7 +378,6 @@ if (!empty($pesanan)) {
     $placeholders = implode(",", array_fill(0, count($ids), "?"));
 
     try {
-
         $sqlDetail = "
             SELECT
                 oi.order_id,
@@ -444,7 +399,6 @@ if (!empty($pesanan)) {
         }
 
     } catch (PDOException $e) {
-
         $error = "Gagal mengambil detail pesanan: " . $e->getMessage();
     }
 }
@@ -466,8 +420,34 @@ function statusLabel($status) {
         default => $status
     };
 }
-?>
 
+// ========================================
+// STATISTIK PESANAN
+// ========================================
+
+$total = count($pesanan);
+$menunggu = 0;
+$diproses = 0;
+$selesai = 0;
+$dibatalkan = 0;
+
+foreach ($pesanan as $p) {
+    switch (strtoupper($p["status"])) {
+        case "PENDING":
+            $menunggu++;
+            break;
+        case "PROSES":
+            $diproses++;
+            break;
+        case "SELESAI":
+            $selesai++;
+            break;
+        case "BATAL":
+            $dibatalkan++;
+            break;
+    }
+}
+?>
 
 <!DOCTYPE html>
 <html lang="id">
@@ -478,300 +458,49 @@ function statusLabel($status) {
 
 <title>Manajemen Pesanan | Polly Cafe</title>
 
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
 
 <style>
+:root {
+    --teal: #073F40;
+    --teal-light: #145957;
+    --gold: #C5A365;
+    --ivory: #F5F2EA;
+    --white: #FFFFFF;
+    --charcoal: #242B29;
+    --muted: #858B82;
+    --border: #EAE6DC;
+    --green-soft: #E8F2EB;
+    --red-soft: #FBEAE7;
+    --yellow-soft: #F8F0DD;
+    --blue-soft: #E8F0EF;
+}
+
 * {
     box-sizing: border-box;
 }
 
 body {
     margin: 0;
-    font-family: 'Inter', sans-serif;
-    background: #f5f6fc;
-    color: #26345f;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--ivory);
+    color: var(--charcoal);
 }
 
-.sidebar {
-    width: 250px;
-    height: 100vh;
-    position: fixed;
-    left: 0;
-    top: 0;
-    padding: 28px 18px;
-    background: linear-gradient(180deg, #293b83, #6745a5);
-    color: white;
-}
-
-.brand {
-    font-size: 23px;
-    font-weight: 800;
-    margin-bottom: 5px;
-}
-
-.subtitle {
-    font-size: 10px;
-    opacity: .8;
-    margin-bottom: 35px;
-}
-
-.menu-title {
-    font-size: 11px;
-    opacity: .7;
-    margin: 20px 10px 10px;
-}
-
-.sidebar a {
-    display: block;
-    color: white;
-    text-decoration: none;
-    padding: 13px 14px;
-    margin-bottom: 8px;
-    border-radius: 9px;
-    font-size: 13px;
-}
-
-.sidebar a:hover,
-.sidebar a.active {
-    background: rgba(255,255,255,.2);
-}
-
-.main {
-    margin-left: 250px;
-    padding: 32px;
-}
-
-.header {
-    margin-bottom: 25px;
-}
-
-.header h1 {
-    font-size: 25px;
-    margin: 0 0 8px;
-}
-
-.header p {
-    color: #858ca5;
-    font-size: 13px;
-    margin: 0;
-}
-
-.alert {
-    padding: 13px 16px;
-    border-radius: 9px;
-    margin-bottom: 18px;
-    background: #e8f7ed;
-    color: #247443;
-    font-size: 13px;
-}
-
-.alert.error {
-    background: #fdecec;
-    color: #b42318;
-}
-
-.stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 15px;
-    margin-bottom: 25px;
-}
-
-.stat {
-    background: white;
-    border-radius: 13px;
-    padding: 20px;
-    box-shadow: 0 3px 12px rgba(0,0,0,.04);
-}
-
-.stat span {
-    font-size: 12px;
-    color: #858ca5;
-}
-
-.stat h2 {
-    margin: 10px 0 0;
-    font-size: 26px;
-}
-
-.panel {
-    background: white;
-    padding: 22px;
-    border-radius: 14px;
-    box-shadow: 0 3px 12px rgba(0,0,0,.04);
-}
-
-.panel h2 {
-    font-size: 17px;
-    margin: 0 0 18px;
-}
-
-.order {
-    border: 1px solid #e8eaf2;
-    border-radius: 12px;
-    padding: 18px;
-    margin-bottom: 15px;
-}
-
-.order-header {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-bottom: 13px;
-}
-
-.order-number {
-    font-weight: 700;
-    font-size: 15px;
-}
-
-.order-info {
-    color: #858ca5;
-    font-size: 12px;
-    margin-top: 6px;
-}
-
-.status {
-    display: inline-block;
-    padding: 7px 12px;
-    border-radius: 20px;
-    font-size: 11px;
-    font-weight: 700;
-}
-
-.pending {
-    background: #fff3d7;
-    color: #a66b00;
-}
-
-.proses {
-    background: #e5edff;
-    color: #3456a5;
-}
-
-.selesai {
-    background: #e4f7eb;
-    color: #21804a;
-}
-
-.batal {
-    background: #fde8e8;
-    color: #b42318;
-}
-
-.item {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    font-size: 13px;
-    padding: 9px 0;
-    border-bottom: 1px solid #f0f1f5;
-}
-
-.item:last-child {
-    border-bottom: none;
-}
-
-.item small {
-    display: block;
-    color: #858ca5;
-    margin-top: 4px;
-}
-
-.total {
-    text-align: right;
-    font-weight: 700;
-    margin-top: 13px;
-    font-size: 14px;
-}
-
-.action {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 15px;
-}
-
-select {
-    padding: 10px;
-    border: 1px solid #dce0ed;
-    border-radius: 7px;
-    background: white;
-}
-
-button {
-    background: #4657a2;
-    color: white;
-    border: none;
-    border-radius: 7px;
-    padding: 10px 16px;
-    margin-left: 7px;
-    cursor: pointer;
-}
-
-button:hover {
-    background: #34458b;
-}
-
-.empty {
-    text-align: center;
-    padding: 35px;
-    color: #858ca5;
-    font-size: 13px;
-}
-
-@media(max-width: 950px) {
-    .sidebar {
-        width: 190px;
-    }
-
-    .main {
-        margin-left: 190px;
-        padding: 20px;
-    }
-
-    .stats {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media(max-width: 650px) {
-    .sidebar {
-        position: relative;
-        width: 100%;
-        height: auto;
-    }
-
-    .main {
-        margin-left: 0;
-    }
-
-    .stats {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media print {
-    .sidebar, .action {
-        display: none;
-    }
-
-    .main {
-        margin: 0;
-        padding: 10px;
-    }
-}
-/* SIDEBAR POLLY CAFE */
 .sidebar {
     width: 255px;
     height: 100vh;
     position: fixed;
     top: 0;
     left: 0;
-    background: linear-gradient(160deg, #293b83, #6745a5);
     padding: 28px 18px;
+    background: var(--teal);
     color: white;
     z-index: 10;
+    display: flex;
+    flex-direction: column;
 }
 
 .logo {
@@ -779,13 +508,14 @@ button:hover {
     align-items: center;
     gap: 12px;
     padding: 0 10px;
-    margin-bottom: 45px;
+    margin-bottom: 43px;
 }
 
 .logo-icon {
-    width: 43px;
-    height: 43px;
-    background: rgba(255,255,255,.18);
+    width: 45px;
+    height: 45px;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(197,163,101,.55);
     border-radius: 13px;
     display: grid;
     place-items: center;
@@ -793,18 +523,21 @@ button:hover {
 }
 
 .logo h2 {
-    font-size: 20px;
-    font-weight: 800;
+    font-family: 'Playfair Display', serif;
+    font-size: 21px;
+    margin: 0;
+    font-weight: 700;
 }
 
 .logo p {
-    font-size: 10px;
-    color: #d9d5f5;
-    margin-top: 3px;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: #D7D8CA;
+    margin: 4px 0 0;
 }
 
 .menu-label {
-    color: #c5c3e7;
+    color: #BFCBC2;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 1.5px;
@@ -816,42 +549,45 @@ button:hover {
     display: flex;
     align-items: center;
     gap: 13px;
-    color: #e7e5fa;
+    color: #E4ECE6;
     text-decoration: none;
-    padding: 14px;
-    margin-bottom: 8px;
-    border-radius: 11px;
+    padding: 13px 14px;
+    margin-bottom: 7px;
+    border-radius: 10px;
     font-size: 13px;
     font-weight: 500;
+    transition: .2s;
 }
 
 .sidebar a:hover,
 .sidebar a.active {
-    background: rgba(255,255,255,.17);
+    background: rgba(255,255,255,.12);
     color: white;
 }
 
 .sidebar a.active {
-    border-left: 3px solid white;
+    border-left: 3px solid var(--gold);
 }
 
 .nav-icon {
-    font-size: 19px;
+    font-size: 18px;
     width: 23px;
     text-align: center;
 }
 
 .sidebar-footer {
-    position: absolute;
-    bottom: 25px;
-    left: 25px;
-    right: 25px;
-    background: rgba(255,255,255,.12);
+    margin-top: auto;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.09);
     padding: 15px;
     border-radius: 12px;
     font-size: 11px;
-    line-height: 1.6;
-    color: #e8e4ff;
+    line-height: 1.7;
+    color: #DCE5DE;
+}
+
+.sidebar-footer strong {
+    color: var(--gold);
 }
 
 .sidebar .logout-link {
@@ -859,14 +595,434 @@ button:hover {
     margin-top: 12px;
     padding: 10px;
     text-align: center;
-    background: rgba(255,255,255,.18);
+    background: rgba(255,255,255,.12);
     color: white;
     border-radius: 8px;
 }
 
+.sidebar .logout-link:hover {
+    background: rgba(255,255,255,.2);
+}
+
 .main {
     margin-left: 255px;
-    padding: 30px 35px;
+    padding: 34px 38px;
+    min-height: 100vh;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 27px;
+}
+
+.header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px;
+    color: var(--teal);
+    margin: 0 0 7px;
+}
+
+.header p {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0;
+}
+
+.header-tag {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    padding: 10px 15px;
+    color: var(--teal);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.alert {
+    padding: 14px 17px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    background: var(--green-soft);
+    border: 1px solid #D2E5D7;
+    color: #28613C;
+    font-size: 13px;
+}
+
+.alert.error {
+    background: var(--red-soft);
+    border-color: #F1D2CC;
+    color: #A53C31;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 25px;
+}
+
+.stat {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 5px 18px rgba(36,43,41,.035);
+    position: relative;
+    overflow: hidden;
+}
+
+.stat::after {
+    content: "";
+    position: absolute;
+    width: 5px;
+    height: 45px;
+    top: 20px;
+    left: 0;
+    background: var(--gold);
+    border-radius: 0 5px 5px 0;
+}
+
+.stat span {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.stat h2 {
+    margin: 10px 0 0;
+    font-size: 29px;
+    color: var(--teal);
+    font-weight: 800;
+}
+
+.stat-icon {
+    float: right;
+    font-size: 22px;
+    opacity: .65;
+}
+
+.panel {
+    background: var(--white);
+    padding: 25px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 5px 20px rgba(36,43,41,.035);
+}
+
+.panel-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.panel-heading h2 {
+    font-family: 'Playfair Display', serif;
+    color: var(--teal);
+    font-size: 20px;
+    margin: 0;
+}
+
+.panel-heading span {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.order {
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 20px;
+    margin-bottom: 15px;
+    transition: .2s;
+    background: #FFFEFC;
+}
+
+.order:hover {
+    border-color: #D8C49D;
+    box-shadow: 0 5px 15px rgba(36,43,41,.04);
+}
+
+.order:last-child {
+    margin-bottom: 0;
+}
+
+.order-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+    padding-bottom: 14px;
+    border-bottom: 1px dashed var(--border);
+}
+
+.order-number {
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--teal);
+}
+
+.order-info {
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 6px;
+}
+
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 30px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+    border-radius: 50%;
+}
+
+.pending {
+    background: var(--yellow-soft);
+    color: #997020;
+}
+
+.proses {
+    background: var(--blue-soft);
+    color: #27605D;
+}
+
+.selesai {
+    background: var(--green-soft);
+    color: #34734B;
+}
+
+.batal {
+    background: var(--red-soft);
+    color: #B34A40;
+}
+
+.item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 13px;
+    padding: 11px 0;
+    border-bottom: 1px solid #F1EEE7;
+}
+
+.item:last-child {
+    border-bottom: none;
+}
+
+.item strong {
+    color: var(--charcoal);
+}
+
+.item small {
+    display: block;
+    color: var(--muted);
+    margin-top: 5px;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.item-price {
+    white-space: nowrap;
+    font-weight: 700;
+    color: var(--teal);
+}
+
+.total {
+    text-align: right;
+    font-weight: 800;
+    margin-top: 15px;
+    padding-top: 13px;
+    border-top: 1px solid var(--border);
+    font-size: 15px;
+    color: var(--teal);
+}
+
+.action {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+select {
+    min-width: 145px;
+    padding: 11px 13px;
+    border: 1px solid #DEDACF;
+    border-radius: 8px;
+    background: white;
+    color: var(--charcoal);
+    font-family: inherit;
+    font-size: 12px;
+    outline: none;
+}
+
+select:focus {
+    border-color: var(--teal-light);
+    box-shadow: 0 0 0 3px rgba(7,63,64,.08);
+}
+
+button {
+    background: var(--teal);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 17px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s;
+}
+
+button:hover {
+    background: var(--teal-light);
+}
+
+.empty {
+    text-align: center;
+    padding: 55px 20px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.empty-icon {
+    font-size: 38px;
+    margin-bottom: 12px;
+}
+
+.empty strong {
+    display: block;
+    color: var(--teal);
+    font-size: 15px;
+    margin-bottom: 6px;
+}
+
+@media(max-width: 1100px) {
+    .main {
+        padding: 25px;
+    }
+
+    .stats {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media(max-width: 750px) {
+    .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+        padding: 18px;
+    }
+
+    .logo {
+        margin-bottom: 20px;
+    }
+
+    .sidebar-footer {
+        position: static;
+        margin-top: 15px;
+    }
+
+    .main {
+        margin-left: 0;
+        padding: 22px 16px;
+    }
+
+    .header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .header h1 {
+        font-size: 25px;
+    }
+
+    .stats {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+
+    .stat {
+        padding: 16px;
+    }
+
+    .stat h2 {
+        font-size: 24px;
+    }
+
+    .panel {
+        padding: 17px;
+    }
+
+    .action {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .action select,
+    .action button {
+        width: 100%;
+    }
+
+    .order {
+        padding: 15px;
+    }
+}
+
+@media(max-width: 400px) {
+    .stats {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .stat span {
+        font-size: 10px;
+    }
+
+    .stat h2 {
+        font-size: 21px;
+    }
+}
+
+@media print {
+    .sidebar,
+    .action,
+    .header-tag {
+        display: none;
+    }
+
+    .main {
+        margin: 0;
+        padding: 10px;
+    }
+
+    body {
+        background: white;
+    }
+
+    .order {
+        break-inside: avoid;
+    }
 }
 </style>
 </head>
@@ -900,6 +1056,16 @@ button:hover {
         <span>Manajemen Bahan Baku</span>
     </a>
 
+    <a href="../barang_masuk/index.php">
+        <span class="nav-icon">↙</span>
+        <span>Barang Masuk</span>
+    </a>
+
+    <a href="../barang_keluar/index.php">
+        <span class="nav-icon">↗</span>
+        <span>Barang Keluar</span>
+    </a>
+
     <a href="index.php" class="active">
         <span class="nav-icon">📋</span>
         <span>Manajemen Pemesanan</span>
@@ -908,74 +1074,77 @@ button:hover {
     <div class="sidebar-footer">
         <strong>Polly Cafe</strong><br>
         Sistem Informasi Manajemen Stok Bahan Baku
+
         <a href="../logout.php" class="logout-link">↪ Logout</a>
     </div>
 
 </aside>
+
 <main class="main">
 
     <div class="header">
-        <h1>Manajemen Pesanan</h1>
-        <p>Kelola pesanan pelanggan Polly Cafe yang masuk melalui QR Code.</p>
+        <div>
+            <h1>Manajemen Pesanan</h1>
+            <p>Kelola pesanan pelanggan Polly Cafe yang masuk melalui QR Code.</p>
+        </div>
+
+        <div class="header-tag">
+            ☕ POLLY CAFE MANAGEMENT
+        </div>
     </div>
 
     <?php if ($pesan): ?>
         <div class="alert">
-            <?= htmlspecialchars($pesan) ?>
+            ✓ <?= htmlspecialchars($pesan) ?>
         </div>
     <?php endif; ?>
 
     <?php if ($error): ?>
         <div class="alert error">
-            <?= htmlspecialchars($error) ?>
+            ⚠ <?= htmlspecialchars($error) ?>
         </div>
     <?php endif; ?>
 
-    <?php
-    $total = count($pesanan);
-    $menunggu = 0;
-    $diproses = 0;
-    $selesai = 0;
-    $dibatalkan = 0;
-
-    foreach ($pesanan as $p) {
-        switch (strtoupper($p["status"])) {
-            case "PENDING": $menunggu++; break;
-            case "PROSES": $diproses++; break;
-            case "SELESAI": $selesai++; break;
-            case "BATAL": $dibatalkan++; break;
-        }
-    }
-    ?>
-
     <div class="stats">
+
         <div class="stat">
+            <span class="stat-icon">📋</span>
             <span>Total Pesanan</span>
             <h2><?= $total ?></h2>
         </div>
 
         <div class="stat">
+            <span class="stat-icon">🕒</span>
             <span>Menunggu</span>
             <h2><?= $menunggu ?></h2>
         </div>
 
         <div class="stat">
+            <span class="stat-icon">☕</span>
             <span>Diproses</span>
             <h2><?= $diproses ?></h2>
         </div>
 
         <div class="stat">
+            <span class="stat-icon">✓</span>
             <span>Selesai</span>
             <h2><?= $selesai ?></h2>
         </div>
+
     </div>
 
     <section class="panel">
-        <h2>Daftar Pesanan Masuk</h2>
+
+        <div class="panel-heading">
+            <h2>Daftar Pesanan Masuk</h2>
+            <span><?= $total ?> pesanan tercatat</span>
+        </div>
 
         <?php if (empty($pesanan)): ?>
 
             <div class="empty">
+                <div class="empty-icon">☕</div>
+                <strong>Belum Ada Pesanan</strong>
                 Belum ada pesanan masuk dari pelanggan.
             </div>
 
@@ -996,6 +1165,7 @@ button:hover {
                 <div class="order">
 
                     <div class="order-header">
+
                         <div>
                             <div class="order-number">
                                 Pesanan #<?= htmlspecialchars($p["nomor_pesanan"]) ?>
@@ -1011,12 +1181,14 @@ button:hover {
                         <span class="status <?= $statusClass ?>">
                             <?= htmlspecialchars(statusLabel($p["status"])) ?>
                         </span>
+
                     </div>
 
                     <div>
                         <?php foreach ($detailPesanan[$p["id"]] ?? [] as $item): ?>
 
                             <div class="item">
+
                                 <div>
                                     <strong>
                                         <?= htmlspecialchars($item["nama"] ?? "Menu dihapus") ?>
@@ -1034,9 +1206,10 @@ button:hover {
                                     <?php endif; ?>
                                 </div>
 
-                                <strong>
+                                <div class="item-price">
                                     <?= rupiah($item["jumlah"] * $item["harga_satuan"]) ?>
-                                </strong>
+                                </div>
+
                             </div>
 
                         <?php endforeach; ?>
@@ -1047,10 +1220,15 @@ button:hover {
                     </div>
 
                     <form method="POST" class="action">
-                        <input type="hidden" name="order_id"
-                               value="<?= (int)$p["id"] ?>">
+
+                        <input
+                            type="hidden"
+                            name="order_id"
+                            value="<?= (int)$p["id"] ?>"
+                        >
 
                         <select name="status">
+
                             <option value="PENDING"
                                 <?= strtoupper($p["status"]) === "PENDING" ? "selected" : "" ?>>
                                 Menunggu
@@ -1070,11 +1248,13 @@ button:hover {
                                 <?= strtoupper($p["status"]) === "BATAL" ? "selected" : "" ?>>
                                 Dibatalkan
                             </option>
+
                         </select>
 
                         <button type="submit" name="ubah_status">
                             Simpan Status
                         </button>
+
                     </form>
 
                 </div>

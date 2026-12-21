@@ -97,7 +97,7 @@ try {
     }
 
 } catch (PDOException $e) {
-    // Grafik tetap tampil apabila data transaksi belum tersedia.
+    // Grafik tetap tampil jika transaksi belum tersedia.
 }
 
 // =============================================
@@ -120,8 +120,14 @@ $bahanRestock = $pdo->query("
     LIMIT 5
 ")->fetchAll(PDO::FETCH_ASSOC);
 
+// =============================================
+// FORMAT STOK
+// =============================================
 function formatStok($angka) {
-    return rtrim(rtrim(number_format((float)$angka, 3, ',', '.'), '0'), ',');
+    return rtrim(
+        rtrim(number_format((float)$angka, 3, ',', '.'), '0'),
+        ','
+    );
 }
 ?>
 
@@ -136,11 +142,37 @@ function formatStok($angka) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
+
+/* =============================================
+   POLLY CAFE - BRAND COLOR
+============================================= */
+
+:root {
+    --teal: #073F40;
+    --teal-light: #145957;
+    --teal-soft: #E9F0EC;
+
+    --gold: #C5A365;
+    --gold-light: #F4EBDD;
+
+    --charcoal: #242B29;
+    --ivory: #F5F2EA;
+    --white: #FFFFFF;
+
+    --muted: #858B82;
+    --border: #EAE6DC;
+
+    --green: #54745B;
+    --red: #B66C5C;
+
+    --shadow: 0 5px 22px rgba(7,63,64,.055);
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -148,14 +180,14 @@ function formatStok($angka) {
 }
 
 body {
-    font-family: 'Inter', sans-serif;
-    background: #f5f6fc;
-    color: #292c43;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--ivory);
+    color: var(--charcoal);
 }
 
-/* =================================
+/* =============================================
    SIDEBAR
-================================= */
+============================================= */
 
 .sidebar {
     width: 255px;
@@ -163,49 +195,68 @@ body {
     position: fixed;
     left: 0;
     top: 0;
-    background: linear-gradient(160deg, #293b83, #6745a5);
+
+    background: linear-gradient(
+        160deg,
+        #052F30,
+        #073F40 65%,
+        #104D49
+    );
+
     padding: 27px 17px;
     color: white;
     z-index: 100;
+
     display: flex;
     flex-direction: column;
+
+    box-shadow: 5px 0 25px rgba(0,0,0,.06);
 }
+
+/* LOGO */
 
 .logo {
     display: flex;
     align-items: center;
     gap: 12px;
+
     padding: 0 10px;
     margin-bottom: 43px;
 }
 
-.logo-icon {
-    width: 43px;
-    height: 43px;
-    border-radius: 13px;
-    background: rgba(255,255,255,.18);
-    display: grid;
-    place-items: center;
-    font-size: 23px;
+.logo-image {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    background: white;
+    border-radius: 10px;
+    padding: 4px;
 }
 
-.logo h2 {
-    font-size: 19px;
-    font-weight: 800;
+.logo-text {
+    color: white;
+    font-family: 'Playfair Display', serif;
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -.8px;
 }
 
 .logo p {
     font-size: 9px;
-    color: #d9d5f5;
+    color: #C5A365;
     margin-top: 4px;
-    letter-spacing: 1px;
+    letter-spacing: 1.5px;
+    font-weight: 700;
 }
+
+/* MENU */
 
 .menu-label {
     font-size: 10px;
     font-weight: 700;
-    color: #c5c3e7;
+    color: #A9C0B7;
     letter-spacing: 1.5px;
+
     padding: 0 12px;
     margin-bottom: 13px;
 }
@@ -215,28 +266,41 @@ body {
     overflow-y: auto;
 }
 
+.sidebar nav::-webkit-scrollbar {
+    width: 4px;
+}
+
+.sidebar nav::-webkit-scrollbar-thumb {
+    background: rgba(255,255,255,.2);
+    border-radius: 10px;
+}
+
 .sidebar a {
     display: flex;
     align-items: center;
     gap: 13px;
+
     padding: 13px 14px;
     margin-bottom: 7px;
-    color: #e7e5fa;
+
+    color: #D9E5DF;
     text-decoration: none;
+
     border-radius: 10px;
     font-size: 12px;
     font-weight: 500;
+
     transition: .3s;
 }
 
 .sidebar a:hover,
 .sidebar a.active {
-    background: rgba(255,255,255,.17);
+    background: rgba(197,163,101,.17);
     color: white;
 }
 
 .sidebar a.active {
-    border-left: 3px solid white;
+    border-left: 3px solid var(--gold);
 }
 
 .nav-icon {
@@ -245,51 +309,75 @@ body {
     font-size: 17px;
 }
 
+/* SIDEBAR FOOTER */
+
 .sidebar-footer {
-    background: rgba(255,255,255,.12);
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(197,163,101,.2);
+
     padding: 14px;
     border-radius: 12px;
+
     font-size: 11px;
     line-height: 1.7;
-    color: #e8e4ff;
+    color: #D9E5DF;
+
     flex-shrink: 0;
+}
+
+.sidebar-footer strong {
+    color: var(--gold);
 }
 
 .logout {
     display: block;
     text-align: center;
+
     margin-top: 12px;
     padding: 9px;
-    color: white;
-    background: rgba(255,255,255,.18);
+
+    color: white !important;
+    background: rgba(197,163,101,.17);
+
     border-radius: 8px;
     text-decoration: none;
 }
 
-/* =================================
+.logout:hover {
+    background: var(--gold) !important;
+    color: var(--teal) !important;
+}
+
+/* =============================================
    MAIN CONTENT
-================================= */
+============================================= */
 
 .main {
     margin-left: 255px;
     padding: 28px 32px;
+    min-height: 100vh;
 }
+
+/* TOPBAR */
 
 .topbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
+
     margin-bottom: 27px;
 }
 
 .topbar h1 {
-    font-size: 25px;
-    font-weight: 800;
+    font-family: 'Playfair Display', serif;
+    font-size: 27px;
+    font-weight: 700;
+    color: var(--teal);
 }
 
 .topbar p {
     font-size: 12px;
-    color: #9295a9;
+    color: var(--muted);
     margin-top: 7px;
 }
 
@@ -297,74 +385,120 @@ body {
     display: flex;
     align-items: center;
     gap: 11px;
+
     background: white;
     padding: 9px 15px;
+
     border-radius: 12px;
-    box-shadow: 0 3px 15px rgba(40,40,80,.04);
+    border: 1px solid var(--border);
+
+    box-shadow: var(--shadow);
 }
 
 .profile-icon {
     width: 38px;
     height: 38px;
-    background: #eee9ff;
+
+    background: var(--teal-soft);
+    color: var(--teal);
+
     border-radius: 11px;
+
     display: grid;
     place-items: center;
+
     font-size: 19px;
 }
 
 .profile strong {
     display: block;
     font-size: 12px;
+    color: var(--teal);
 }
 
 .profile small {
-    color: #999;
+    color: var(--muted);
     font-size: 10px;
 }
 
-/* =================================
-   WELCOME
-================================= */
+/* =============================================
+   WELCOME BANNER
+============================================= */
 
 .welcome {
-    background: linear-gradient(110deg, #344b9c, #7950b5);
-    padding: 25px 28px;
+    background: linear-gradient(
+        110deg,
+        #073F40,
+        #145957
+    );
+
+    padding: 28px 30px;
     border-radius: 17px;
+
     color: white;
-    margin-bottom: 26px;
+    margin-bottom: 27px;
+
     position: relative;
     overflow: hidden;
+
+    border: 1px solid rgba(197,163,101,.35);
+    box-shadow: 0 8px 25px rgba(7,63,64,.12);
+}
+
+.welcome::after {
+    content: "";
+    position: absolute;
+
+    width: 240px;
+    height: 240px;
+
+    border: 1px solid rgba(197,163,101,.2);
+    border-radius: 50%;
+
+    right: -50px;
+    top: -110px;
 }
 
 .welcome h2 {
-    font-size: 21px;
+    font-family: 'Playfair Display', serif;
+    font-size: 23px;
     margin-bottom: 9px;
+    color: white;
 }
 
 .welcome p {
-    color: #e4e0fa;
+    color: #D9E5DF;
     font-size: 12px;
-    line-height: 1.8;
+    line-height: 1.9;
 }
 
 .welcome .coffee {
     position: absolute;
-    right: 40px;
-    top: 8px;
-    font-size: 75px;
-    opacity: .8;
+    right: 45px;
+    top: 15px;
+
+    font-size: 70px;
+    opacity: .9;
+    z-index: 1;
+    filter: sepia(.5);
 }
 
-/* =================================
-   STATISTICS
-================================= */
+/* =============================================
+   SECTION TITLE
+============================================= */
 
 .section-title {
-    font-size: 16px;
+    font-family: 'Playfair Display', serif;
+    font-size: 19px;
     font-weight: 700;
-    margin-bottom: 15px;
+
+    color: var(--teal);
+    margin-bottom: 16px;
 }
+
+/* =============================================
+   STATISTICS CARDS
+============================================= */
 
 .cards {
     display: grid;
@@ -374,16 +508,18 @@ body {
 
 .card {
     background: white;
-    padding: 19px;
+    padding: 20px;
+
     border-radius: 14px;
-    border: 1px solid #f0eff8;
-    box-shadow: 0 4px 18px rgba(40,40,80,.04);
+    border: 1px solid var(--border);
+
+    box-shadow: var(--shadow);
     transition: .3s;
 }
 
 .card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 8px 22px rgba(40,40,80,.08);
+    box-shadow: 0 9px 25px rgba(7,63,64,.09);
 }
 
 .card-top {
@@ -393,33 +529,42 @@ body {
 }
 
 .card-icon {
-    width: 42px;
-    height: 42px;
+    width: 43px;
+    height: 43px;
+
     border-radius: 12px;
+
     display: grid;
     place-items: center;
+
     font-size: 20px;
 }
 
-.purple {
-    background: #eee9ff;
+.teal-bg {
+    background: var(--teal-soft);
 }
 
-.blue {
-    background: #e4f0ff;
+.gold-bg {
+    background: var(--gold-light);
 }
 
-.orange {
-    background: #fff0df;
+.green-bg {
+    background: #E7EEE5;
 }
 
-.green {
-    background: #e1f8ed;
+.red-bg {
+    background: #F6EAE5;
+}
+
+.card-top > span {
+    color: var(--gold);
+    font-size: 15px;
 }
 
 .card h3 {
     font-size: 11px;
-    color: #9295a9;
+    color: var(--muted);
+
     margin-top: 17px;
     font-weight: 600;
 }
@@ -427,45 +572,52 @@ body {
 .card h1 {
     font-size: 27px;
     margin-top: 7px;
-    color: #30345b;
+    color: var(--teal);
 }
 
 .card small {
-    color: #a3a5b6;
+    color: #A0A49C;
     font-size: 10px;
 }
 
-/* =================================
+/* =============================================
    CHART AND RESTOCK
-================================= */
+============================================= */
 
 .middle {
     display: grid;
     grid-template-columns: 1.7fr 1fr;
     gap: 17px;
+
     margin-top: 22px;
 }
 
 .panel {
     background: white;
     padding: 21px;
+
     border-radius: 15px;
-    box-shadow: 0 4px 18px rgba(40,40,80,.04);
+    border: 1px solid var(--border);
+
+    box-shadow: var(--shadow);
 }
 
 .panel-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+
     margin-bottom: 18px;
 }
 
 .panel-header h2 {
-    font-size: 14px;
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    color: var(--teal);
 }
 
 .panel-header p {
-    color: #999;
+    color: var(--muted);
     font-size: 10px;
     margin-top: 5px;
 }
@@ -476,13 +628,16 @@ body {
     width: 100%;
 }
 
+/* RESTOCK */
+
 .restock-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 13px 0;
-    border-bottom: 1px solid #f0eff5;
+
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
 }
 
 .restock-item:last-child {
@@ -492,73 +647,90 @@ body {
 .restock-item strong {
     display: block;
     font-size: 11px;
+    color: var(--charcoal);
 }
 
 .restock-item small {
     display: block;
     font-size: 10px;
-    color: #999;
+    color: var(--muted);
     margin-top: 5px;
 }
 
 .restock-status {
     font-size: 9px;
-    padding: 7px 9px;
+    padding: 7px 10px;
+
     border-radius: 7px;
-    background: #fff0df;
-    color: #c27b13;
+
+    background: var(--gold-light);
+    color: #96733B;
+
     font-weight: 700;
     white-space: nowrap;
 }
 
 .restock-empty {
     text-align: center;
-    color: #999;
+    color: var(--muted);
+
     padding: 35px 10px;
     font-size: 11px;
 }
 
-/* =================================
+/* =============================================
    INVENTORY TABLE
-================================= */
+============================================= */
 
 .inventory {
     background: white;
     margin-top: 22px;
     padding: 22px;
+
     border-radius: 15px;
-    box-shadow: 0 4px 18px rgba(40,40,80,.04);
+    border: 1px solid var(--border);
+
+    box-shadow: var(--shadow);
 }
 
 .inventory-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+
     gap: 15px;
     margin-bottom: 18px;
 }
 
 .inventory-header h2 {
-    font-size: 15px;
+    font-family: 'Playfair Display', serif;
+    font-size: 17px;
+    color: var(--teal);
 }
 
 .inventory-header p {
     font-size: 10px;
-    color: #999;
+    color: var(--muted);
     margin-top: 6px;
 }
 
 .search {
-    padding: 10px 13px;
-    border: 1px solid #e9e8f1;
+    padding: 11px 14px;
+
+    border: 1px solid var(--border);
     border-radius: 9px;
+
     outline: none;
+    font-family: 'DM Sans', sans-serif;
     font-size: 11px;
-    width: 220px;
+
+    width: 230px;
+    transition: .3s;
 }
 
 .search:focus {
-    border-color: #7655b9;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(197,163,101,.12);
 }
 
 .table-wrap {
@@ -573,61 +745,85 @@ table {
 
 th {
     text-align: left;
-    background: #f7f6fc;
-    color: #888ba0;
+
+    background: #F5F3ED;
+    color: var(--teal);
+
     font-size: 10px;
     padding: 14px 12px;
+
     font-weight: 700;
+    letter-spacing: .3px;
 }
 
 td {
     padding: 14px 12px;
-    border-bottom: 1px solid #f0eff5;
+
+    border-bottom: 1px solid var(--border);
     font-size: 11px;
+    color: var(--charcoal);
 }
 
 td:first-child {
     font-weight: 600;
 }
 
+tbody tr {
+    transition: .2s;
+}
+
+tbody tr:hover {
+    background: #FAF9F5;
+}
+
 .badge {
     padding: 6px 10px;
+
     border-radius: 20px;
     font-size: 9px;
+
     font-weight: 700;
     display: inline-block;
+
     white-space: nowrap;
 }
 
 .warning {
-    color: #c27b13;
-    background: #fff3dd;
+    color: #A66F35;
+    background: #F7EDE1;
 }
 
 .normal {
-    color: #16834a;
-    background: #e2f8eb;
+    color: #42684B;
+    background: #E6EFE6;
 }
 
 .empty {
     text-align: center;
-    color: #999;
+    color: var(--muted);
     padding: 30px;
 }
 
+/* =============================================
+   FOOTER
+============================================= */
+
 .footer {
     text-align: center;
-    color: #a0a2b2;
+
+    color: var(--muted);
     font-size: 10px;
+
     margin-top: 27px;
     padding-bottom: 15px;
 }
 
-/* =================================
+/* =============================================
    RESPONSIVE
-================================= */
+============================================= */
 
 @media(max-width: 1100px) {
+
     .cards {
         grid-template-columns: repeat(2, 1fr);
     }
@@ -638,6 +834,7 @@ td:first-child {
 }
 
 @media(max-width: 700px) {
+
     .sidebar {
         width: 70px;
         padding: 20px 8px;
@@ -649,8 +846,15 @@ td:first-child {
         margin-bottom: 30px;
     }
 
-    .logo h2,
-    .logo p,
+    .logo > div {
+        display: none;
+    }
+
+    .logo-image {
+        width: 43px;
+        height: 43px;
+    }
+
     .menu-label,
     .sidebar a span:not(.nav-icon),
     .sidebar-footer {
@@ -684,6 +888,10 @@ td:first-child {
         padding: 20px;
     }
 
+    .welcome h2 {
+        font-size: 19px;
+    }
+
     .welcome .coffee {
         display: none;
     }
@@ -694,7 +902,7 @@ td:first-child {
     }
 
     .topbar h1 {
-        font-size: 20px;
+        font-size: 21px;
     }
 
     .profile {
@@ -714,7 +922,8 @@ td:first-child {
         width: 100%;
     }
 
-    .panel {
+    .panel,
+    .inventory {
         padding: 15px;
     }
 
@@ -728,26 +937,36 @@ td:first-child {
         grid-template-columns: 1fr;
     }
 }
+
 </style>
 </head>
 
 <body>
 
-<!-- =================================
+<!-- =============================================
      SIDEBAR
-================================= -->
+============================================= -->
 
 <aside class="sidebar">
 
     <div class="logo">
-        <div class="logo-icon">☕</div>
+
+        <img
+            src="assets/logo-polly.png"
+            alt="Polly Cafe"
+            class="logo-image"
+            onerror="this.style.display='none';"
+        >
+
         <div>
-            <h2>Polly Cafe</h2>
+            <div class="logo-text">Polly</div>
             <p>MANAGEMENT SYSTEM</p>
         </div>
+
     </div>
 
     <nav>
+
         <div class="menu-label">MENU UTAMA</div>
 
         <a href="index.php" class="active">
@@ -765,26 +984,41 @@ td:first-child {
             <span>Manajemen Bahan Baku</span>
         </a>
 
+        <a href="barang_masuk/index.php">
+            <span class="nav-icon">📥</span>
+            <span>Barang Masuk</span>
+        </a>
+
+        <a href="barang_keluar/index.php">
+            <span class="nav-icon">📤</span>
+            <span>Barang Keluar</span>
+        </a>
+
         <a href="orders/index.php">
             <span class="nav-icon">📋</span>
             <span>Manajemen Pemesanan</span>
         </a>
+
     </nav>
 
     <div class="sidebar-footer">
+
         <strong>Polly Cafe</strong><br>
+
         Sistem Informasi Manajemen Stok Bahan Baku
 
         <a href="logout.php" class="logout">
             ↪ Logout
         </a>
+
     </div>
 
 </aside>
 
-<!-- =================================
+
+<!-- =============================================
      MAIN CONTENT
-================================= -->
+============================================= -->
 
 <main class="main">
 
@@ -798,21 +1032,27 @@ td:first-child {
         </div>
 
         <div class="profile">
+
             <div class="profile-icon">👤</div>
 
             <div>
-                <strong><?= htmlspecialchars($namaAdmin) ?></strong>
+                <strong>
+                    <?= htmlspecialchars($namaAdmin) ?>
+                </strong>
+
                 <small>Administrator</small>
             </div>
+
         </div>
 
     </div>
+
 
     <!-- WELCOME -->
 
     <section class="welcome">
 
-        <h2>Selamat Datang di Polly Cafe! 👋</h2>
+        <h2>Selamat Datang di Polly Cafe!</h2>
 
         <p>
             Kelola menu dan persediaan bahan baku dengan lebih mudah.
@@ -824,6 +1064,7 @@ td:first-child {
 
     </section>
 
+
     <!-- STATISTICS -->
 
     <h2 class="section-title">Ringkasan Persediaan</h2>
@@ -833,64 +1074,76 @@ td:first-child {
         <div class="card">
 
             <div class="card-top">
-                <div class="card-icon purple">☕</div>
-                <span>📊</span>
+                <div class="card-icon teal-bg">☕</div>
+                <span>✦</span>
             </div>
 
             <h3>Total Menu</h3>
 
-            <h1><?= number_format($totalMenu, 0, ',', '.') ?></h1>
+            <h1>
+                <?= number_format($totalMenu, 0, ',', '.') ?>
+            </h1>
 
             <small>Menu yang terdaftar</small>
 
         </div>
 
+
         <div class="card">
 
             <div class="card-top">
-                <div class="card-icon blue">📦</div>
-                <span>📋</span>
+                <div class="card-icon gold-bg">📦</div>
+                <span>✦</span>
             </div>
 
             <h3>Total Bahan Baku</h3>
 
-            <h1><?= number_format($totalBahan, 0, ',', '.') ?></h1>
+            <h1>
+                <?= number_format($totalBahan, 0, ',', '.') ?>
+            </h1>
 
             <small>Bahan yang terdaftar</small>
 
         </div>
 
+
         <div class="card">
 
             <div class="card-top">
-                <div class="card-icon green">📥</div>
+                <div class="card-icon green-bg">📥</div>
                 <span>↗</span>
             </div>
 
             <h3>Barang Masuk</h3>
 
-            <h1><?= formatStok($totalMasuk) ?></h1>
+            <h1>
+                <?= formatStok($totalMasuk) ?>
+            </h1>
 
             <small>Jumlah transaksi 7 hari terakhir</small>
 
         </div>
 
+
         <div class="card">
 
             <div class="card-top">
-                <div class="card-icon orange">📤</div>
+                <div class="card-icon red-bg">📤</div>
                 <span>↘</span>
             </div>
 
             <h3>Barang Keluar</h3>
 
-            <h1><?= formatStok($totalKeluar) ?></h1>
+            <h1>
+                <?= formatStok($totalKeluar) ?>
+            </h1>
 
             <small>Jumlah transaksi 7 hari terakhir</small>
 
         </div>
 
     </section>
+
 
     <!-- CHART DAN RESTOCK -->
 
@@ -903,7 +1156,7 @@ td:first-child {
             <div class="panel-header">
 
                 <div>
-                    <h2>📊 Arus Barang 7 Hari</h2>
+                    <h2>Arus Barang 7 Hari</h2>
                     <p>Perbandingan barang masuk dan barang keluar</p>
                 </div>
 
@@ -915,6 +1168,7 @@ td:first-child {
 
         </div>
 
+
         <!-- RESTOCK -->
 
         <div class="panel">
@@ -922,7 +1176,7 @@ td:first-child {
             <div class="panel-header">
 
                 <div>
-                    <h2>⚠ Segera Restock</h2>
+                    <h2>Segera Restock</h2>
                     <p>Bahan baku yang perlu ditambahkan</p>
                 </div>
 
@@ -935,6 +1189,7 @@ td:first-child {
                     <div class="restock-item">
 
                         <div>
+
                             <strong>
                                 <?= htmlspecialchars($item['nama']) ?>
                             </strong>
@@ -942,8 +1197,11 @@ td:first-child {
                             <small>
                                 Sisa <?= formatStok($item['stok']) ?>
                                 <?= htmlspecialchars($item['satuan']) ?>
-                                · Minimal <?= formatStok($item['stok_minimum']) ?>
+
+                                · Minimal
+                                <?= formatStok($item['stok_minimum']) ?>
                             </small>
+
                         </div>
 
                         <span class="restock-status">
@@ -957,8 +1215,13 @@ td:first-child {
             <?php else: ?>
 
                 <div class="restock-empty">
-                    <div style="font-size:30px;margin-bottom:10px;">✓</div>
+
+                    <div style="font-size:30px;margin-bottom:10px;color:#54745B;">
+                        ✓
+                    </div>
+
                     Semua stok bahan baku dalam kondisi aman.
+
                 </div>
 
             <?php endif; ?>
@@ -967,6 +1230,7 @@ td:first-child {
 
     </section>
 
+
     <!-- INVENTORY TABLE -->
 
     <section class="inventory">
@@ -974,7 +1238,7 @@ td:first-child {
         <div class="inventory-header">
 
             <div>
-                <h2>📦 Daftar Persediaan</h2>
+                <h2>Daftar Persediaan</h2>
                 <p>Informasi jumlah dan kondisi stok bahan baku Polly Cafe</p>
             </div>
 
@@ -987,11 +1251,13 @@ td:first-child {
 
         </div>
 
+
         <div class="table-wrap">
 
             <table id="stockTable">
 
                 <thead>
+
                     <tr>
                         <th>NO</th>
                         <th>NAMA BAHAN</th>
@@ -1000,7 +1266,9 @@ td:first-child {
                         <th>STOK MINIMUM</th>
                         <th>STATUS</th>
                     </tr>
+
                 </thead>
+
 
                 <tbody>
 
@@ -1080,21 +1348,25 @@ td:first-child {
 
     </section>
 
+
+    <!-- FOOTER -->
+
     <div class="footer">
         © <?= date('Y') ?> Polly Cafe | Management System
     </div>
 
 </main>
 
-<!-- =================================
+
+<!-- =============================================
      JAVASCRIPT
-================================= -->
+============================================= -->
 
 <script>
 
-// =================================
+// =============================================
 // GRAFIK STOK
-// =================================
+// =============================================
 
 const ctx = document.getElementById('stockChart');
 
@@ -1113,7 +1385,7 @@ new Chart(ctx, {
 
                 data: <?= json_encode($dataMasuk) ?>,
 
-                backgroundColor: '#7045d5',
+                backgroundColor: '#073F40',
 
                 borderRadius: 5,
 
@@ -1125,7 +1397,7 @@ new Chart(ctx, {
 
                 data: <?= json_encode($dataKeluar) ?>,
 
-                backgroundColor: '#e8a94d',
+                backgroundColor: '#C5A365',
 
                 borderRadius: 5,
 
@@ -1145,18 +1417,26 @@ new Chart(ctx, {
         plugins: {
 
             legend: {
+
                 position: 'top',
                 align: 'end',
 
                 labels: {
+
                     boxWidth: 9,
                     boxHeight: 9,
+
                     usePointStyle: true,
                     pointStyle: 'circle',
+
+                    color: '#858B82',
+
                     font: {
                         size: 10
                     }
+
                 }
+
             }
 
         },
@@ -1168,10 +1448,15 @@ new Chart(ctx, {
                 beginAtZero: true,
 
                 grid: {
-                    color: '#f0eff5'
+                    color: '#EEEAE1'
+                },
+
+                border: {
+                    display: false
                 },
 
                 ticks: {
+                    color: '#858B82',
                     font: {
                         size: 9
                     }
@@ -1185,7 +1470,12 @@ new Chart(ctx, {
                     display: false
                 },
 
+                border: {
+                    display: false
+                },
+
                 ticks: {
+                    color: '#858B82',
                     font: {
                         size: 9
                     }
@@ -1199,9 +1489,10 @@ new Chart(ctx, {
 
 });
 
-// =================================
+
+// =============================================
 // PENCARIAN BAHAN BAKU
-// =================================
+// =============================================
 
 document.getElementById("searchInput")
 .addEventListener("keyup", function() {

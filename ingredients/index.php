@@ -17,7 +17,6 @@ if (isset($_POST['tambah'])) {
             "INSERT INTO ingredients (nama, stok, satuan, stok_minimum)
              VALUES (?, ?, ?, ?)"
         );
-
         $stmt->execute([$nama, $stok, $satuan, $minimum]);
 
         header("Location: index.php?status=berhasil");
@@ -37,7 +36,6 @@ if (isset($_POST['tambah_stok'])) {
         $stmt = $pdo->prepare(
             "UPDATE ingredients SET stok = stok + ? WHERE id = ?"
         );
-
         $stmt->execute([$jumlah, $id]);
 
         header("Location: index.php?status=stok");
@@ -53,12 +51,10 @@ if (isset($_GET['hapus'])) {
         $stmt = $pdo->prepare(
             "DELETE FROM ingredients WHERE id = ?"
         );
-
         $stmt->execute([$id]);
 
         header("Location: index.php?status=terhapus");
         exit;
-
     } catch (PDOException $e) {
         $pesan = "Bahan tidak dapat dihapus karena sudah digunakan dalam resep atau transaksi.";
         $jenisPesan = "error";
@@ -77,14 +73,10 @@ if (isset($_GET['status'])) {
 }
 
 // Ambil data bahan baku
-$stmt = $pdo->query(
-    "SELECT * FROM ingredients ORDER BY id DESC"
-);
-
-
+$stmt = $pdo->query("SELECT * FROM ingredients ORDER BY id DESC");
 $bahan = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Fungsi menghilangkan angka nol di belakang desimal
+// Format angka stok
 function formatStok($angka) {
     $angka = (string) $angka;
 
@@ -94,7 +86,6 @@ function formatStok($angka) {
 
     return $angka === '' || $angka === '-0' ? '0' : $angka;
 }
-
 
 // Statistik
 $totalBahan = count($bahan);
@@ -112,15 +103,25 @@ $stokAman = $totalBahan - $stokMenipis;
 <!DOCTYPE html>
 <html lang="id">
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>Manajemen Bahan Baku | Polly Cafe</title>
 
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
 
 <style>
+:root {
+    --teal: #073F40;
+    --teal-light: #145957;
+    --gold: #C5A365;
+    --ivory: #F5F2EA;
+    --white: #FFFFFF;
+    --charcoal: #242B29;
+    --muted: #858B82;
+    --border: #EAE6DC;
+    --green: #347A59;
+    --red: #B94B45;
+}
 
 * {
     margin: 0;
@@ -129,73 +130,63 @@ $stokAman = $totalBahan - $stokMenipis;
 }
 
 body {
-    font-family: 'Inter', sans-serif;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--ivory);
+    color: var(--charcoal);
     min-height: 100vh;
-    color: #302b3c;
-
-    background:
-        radial-gradient(circle at 85% 10%, rgba(132,103,183,.16), transparent 28%),
-        radial-gradient(circle at 10% 90%, rgba(190,153,113,.15), transparent 30%),
-        linear-gradient(135deg, #f5f1ed, #f0eff8);
-}
-
-/* ORNAMEN BACKGROUND */
-
-.background-decoration {
-    position: fixed;
-    right: -65px;
-    top: 100px;
-    font-size: 250px;
-    opacity: .045;
-    pointer-events: none;
-    transform: rotate(-15deg);
 }
 
 /* SIDEBAR */
-
 .sidebar {
     position: fixed;
-    width: 245px;
+    left: 0;
+    top: 0;
+    width: 250px;
     height: 100vh;
-    padding: 30px 18px;
-    background: linear-gradient(160deg, #293b83, #6745a5);
+    background: var(--teal);
+    padding: 28px 18px;
     color: white;
     z-index: 10;
+    display: flex;
+    flex-direction: column;
 }
 
 .logo {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 0 8px;
-    margin-bottom: 45px;
+    padding: 5px 9px 30px;
+    border-bottom: 1px solid rgba(255,255,255,.13);
+    margin-bottom: 30px;
 }
 
 .logo-icon {
     width: 45px;
     height: 45px;
-    background: rgba(255,255,255,.18);
-    border-radius: 14px;
+    border-radius: 13px;
+    background: var(--gold);
+    color: var(--teal);
     display: grid;
     place-items: center;
     font-size: 23px;
 }
 
 .logo h2 {
-    font-size: 19px;
-    font-weight: 800;
+    font-family: 'Playfair Display', serif;
+    font-size: 21px;
+    letter-spacing: .3px;
 }
 
 .logo p {
     font-size: 9px;
-    color: #d9d5f5;
+    color: #D5C49F;
+    letter-spacing: 1.5px;
     margin-top: 4px;
-    letter-spacing: 1px;
 }
 
 .menu-label {
-    color: #c5c3e7;
     font-size: 10px;
+    color: #A9C0B8;
     font-weight: 700;
     letter-spacing: 1.5px;
     padding: 0 12px;
@@ -205,153 +196,161 @@ body {
 .sidebar a {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 13px;
     padding: 14px;
-    margin-bottom: 9px;
-    color: #e7e5fa;
+    margin-bottom: 8px;
     text-decoration: none;
-    border-radius: 11px;
+    color: #DCE8E3;
     font-size: 12px;
-    transition: .3s;
+    border-radius: 10px;
+    transition: .25s;
 }
 
 .sidebar a:hover,
 .sidebar a.active {
-    background: rgba(255,255,255,.18);
+    background: rgba(255,255,255,.13);
     color: white;
 }
 
 .sidebar a.active {
-    border-left: 3px solid white;
+    border-left: 3px solid var(--gold);
 }
 
 .nav-icon {
-    font-size: 19px;
-    width: 23px;
+    width: 24px;
     text-align: center;
+    font-size: 18px;
 }
 
 .sidebar-footer {
-    position: absolute;
-    bottom: 25px;
-    left: 23px;
-    right: 23px;
-    padding: 14px;
-    background: rgba(255,255,255,.12);
+    margin-top: auto;
+    padding: 15px;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.1);
     border-radius: 12px;
     font-size: 10px;
-    line-height: 1.7;
-    color: #e8e4ff;
+    line-height: 1.8;
+    color: #DCE8E3;
 }
 
 /* MAIN */
-
 .main {
-    margin-left: 245px;
-    padding: 35px;
+    margin-left: 250px;
+    padding: 35px 38px;
+    max-width: 1700px;
 }
 
 /* HEADER */
-
 .header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 15px;
     margin-bottom: 28px;
 }
 
 .header h1 {
-    font-size: 25px;
-    font-weight: 800;
-    color: #302b48;
+    font-family: 'Playfair Display', serif;
+    font-size: 29px;
+    color: var(--teal);
 }
 
 .header p {
-    color: #89879a;
     font-size: 12px;
+    color: var(--muted);
     margin-top: 7px;
 }
 
 .admin {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 11px;
+    padding: 10px 16px;
     background: white;
-    padding: 10px 15px;
+    border: 1px solid var(--border);
     border-radius: 12px;
-    box-shadow: 0 4px 15px rgba(40,40,80,.05);
 }
 
 .admin-icon {
-    width: 38px;
-    height: 38px;
-    background: #eee9ff;
-    border-radius: 12px;
+    width: 39px;
+    height: 39px;
     display: grid;
     place-items: center;
+    background: var(--ivory);
+    color: var(--teal);
+    border-radius: 10px;
+    font-size: 18px;
 }
 
 .admin strong {
-    font-size: 11px;
     display: block;
+    font-size: 11px;
+    color: var(--teal);
 }
 
 .admin small {
-    font-size: 9px;
-    color: #999;
+    font-size: 10px;
+    color: var(--muted);
 }
 
 /* BANNER */
-
 .banner {
-    background: linear-gradient(110deg, #344b9c, #7651ac);
-    border-radius: 18px;
-    padding: 27px 30px;
+    background: linear-gradient(110deg, #073F40, #145957);
+    border-radius: 17px;
+    padding: 30px 32px;
     color: white;
     position: relative;
     overflow: hidden;
     margin-bottom: 25px;
-    box-shadow: 0 8px 22px rgba(70,57,130,.15);
+    box-shadow: 0 8px 22px rgba(7,63,64,.12);
 }
 
 .banner h2 {
-    font-size: 20px;
-    margin-bottom: 9px;
+    font-family: 'Playfair Display', serif;
+    font-size: 23px;
+    margin-bottom: 10px;
 }
 
 .banner p {
-    font-size: 11px;
-    line-height: 1.8;
-    color: #e5e0fa;
+    color: #D7E5DF;
+    font-size: 12px;
+    line-height: 1.9;
+    max-width: 570px;
 }
 
 .banner .coffee {
     position: absolute;
-    right: 45px;
-    top: 8px;
-    font-size: 75px;
-    opacity: .8;
+    right: 55px;
+    top: 4px;
+    font-size: 85px;
+    opacity: .22;
 }
 
 /* STATISTIK */
-
 .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 17px;
-    margin-bottom: 24px;
+    gap: 18px;
+    margin-bottom: 25px;
 }
 
 .stat-card {
     background: white;
-    padding: 20px;
-    border-radius: 15px;
-    box-shadow: 0 4px 18px rgba(40,40,80,.04);
+    padding: 22px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 15px rgba(36,43,41,.025);
+}
+
+.stat-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
 }
 
 .stat-card .icon {
-    width: 43px;
-    height: 43px;
+    width: 44px;
+    height: 44px;
     display: grid;
     place-items: center;
     border-radius: 12px;
@@ -360,60 +359,64 @@ body {
 
 .stat-card h3 {
     font-size: 11px;
-    color: #9295a9;
-    margin-top: 15px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-top: 16px;
 }
 
 .stat-card h2 {
-    font-size: 27px;
-    color: #30345b;
+    font-size: 29px;
+    color: var(--teal);
     margin-top: 6px;
 }
 
 .purple {
-    background: #eee9ff;
+    background: #E8F0ED;
+    color: var(--teal);
 }
 
 .green {
-    background: #e2f8eb;
+    background: #E8F3EA;
+    color: var(--green);
 }
 
 .orange {
-    background: #fff0df;
+    background: #F8EFE0;
+    color: #A87932;
 }
 
 /* CONTENT */
-
 .content-grid {
     display: grid;
-    grid-template-columns: 350px 1fr;
+    grid-template-columns: 340px minmax(0, 1fr);
     gap: 22px;
     align-items: start;
 }
 
 .panel {
-    background: rgba(255,255,255,.95);
+    background: white;
     padding: 24px;
-    border-radius: 17px;
-    box-shadow: 0 5px 20px rgba(45,40,75,.06);
-    border: 1px solid rgba(255,255,255,.8);
+    border-radius: 15px;
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 15px rgba(36,43,41,.025);
+    min-width: 0;
 }
 
 .panel-title {
-    font-size: 15px;
-    font-weight: 700;
-    color: #37314e;
+    font-family: 'Playfair Display', serif;
+    font-size: 19px;
+    color: var(--teal);
     margin-bottom: 7px;
 }
 
 .panel-subtitle {
-    color: #9995a7;
-    font-size: 10px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.7;
     margin-bottom: 23px;
 }
 
 /* FORM */
-
 .form-group {
     margin-bottom: 17px;
 }
@@ -421,49 +424,50 @@ body {
 .form-group label {
     display: block;
     font-size: 11px;
-    font-weight: 600;
-    color: #55516a;
+    font-weight: 700;
+    color: var(--charcoal);
     margin-bottom: 8px;
 }
 
 .form-group input {
     width: 100%;
     padding: 13px;
-    border: 1px solid #e9e6f0;
-    border-radius: 10px;
-    background: #faf9fc;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #FCFBF8;
     font-family: inherit;
-    font-size: 11px;
+    font-size: 12px;
     outline: none;
-    transition: .3s;
+    transition: .25s;
 }
 
 .form-group input:focus {
-    border-color: #7651ac;
+    border-color: var(--gold);
     background: white;
-    box-shadow: 0 0 0 3px rgba(118,81,172,.08);
+    box-shadow: 0 0 0 3px rgba(197,163,101,.13);
 }
 
 .btn-save {
     width: 100%;
     border: none;
     padding: 14px;
-    border-radius: 10px;
+    border-radius: 9px;
     color: white;
+    font-family: inherit;
     font-weight: 700;
     font-size: 12px;
     cursor: pointer;
-    background: linear-gradient(100deg, #344b9c, #7651ac);
-    transition: .3s;
+    background: var(--teal);
+    transition: .25s;
 }
 
 .btn-save:hover {
+    background: var(--teal-light);
     transform: translateY(-2px);
-    box-shadow: 0 6px 15px rgba(80,65,150,.22);
+    box-shadow: 0 5px 13px rgba(7,63,64,.15);
 }
 
 /* TABEL */
-
 .table-header {
     display: flex;
     justify-content: space-between;
@@ -473,46 +477,60 @@ body {
 }
 
 .search {
-    width: 180px;
+    width: 190px;
     padding: 11px 13px;
-    border: 1px solid #e9e6f0;
+    border: 1px solid var(--border);
     border-radius: 9px;
     outline: none;
-    font-size: 10px;
+    font-family: inherit;
+    font-size: 11px;
+    background: #FCFBF8;
+}
+
+.search:focus {
+    border-color: var(--gold);
 }
 
 .table-wrap {
     overflow-x: auto;
+    width: 100%;
 }
 
 table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 650px;
+    min-width: 680px;
 }
 
 th {
-    background: #f5f3fa;
-    color: #88849b;
+    background: #F4F2EA;
+    color: #66716A;
     font-size: 10px;
+    font-weight: 700;
     text-align: left;
     padding: 14px 12px;
+    white-space: nowrap;
 }
 
 td {
     padding: 15px 12px;
     font-size: 11px;
-    border-bottom: 1px solid #f0eef4;
+    border-bottom: 1px solid #F0EEE7;
+    white-space: nowrap;
+}
+
+tbody tr:hover {
+    background: #FCFBF7;
 }
 
 td:first-child {
     font-weight: 700;
-    color: #77718b;
+    color: var(--muted);
 }
 
 .item-name {
     font-weight: 700;
-    color: #39334e;
+    color: var(--teal);
 }
 
 .badge {
@@ -524,30 +542,31 @@ td:first-child {
 }
 
 .warning {
-    color: #bd7614;
-    background: #fff0d7;
+    color: #A87932;
+    background: #F8EFE0;
 }
 
 .normal {
-    color: #16834a;
-    background: #e2f8eb;
+    color: var(--green);
+    background: #E8F3EA;
 }
 
 .btn-add {
     display: inline-block;
     border: none;
-    background: #eee9ff;
-    color: #6544a0;
-    padding: 8px 10px;
-    border-radius: 8px;
-    font-size: 10px;
+    background: var(--teal);
+    color: white;
+    padding: 8px 11px;
+    border-radius: 7px;
+    font-size: 11px;
     font-weight: 700;
     cursor: pointer;
+    transition: .2s;
 }
 
 .btn-add:hover {
-    background: #6544a0;
-    color: white;
+    background: var(--gold);
+    color: var(--teal);
 }
 
 .stock-form {
@@ -559,80 +578,96 @@ td:first-child {
     width: 75px;
     min-width: 0;
     padding: 8px;
-    border: 1px solid #e9e6f0;
+    border: 1px solid var(--border);
     border-radius: 7px;
+    font-family: inherit;
     font-size: 10px;
+}
+
+.stock-form input:focus {
+    outline: 1px solid var(--gold);
 }
 
 .btn-delete {
     display: inline-block;
     text-decoration: none;
-    color: #d34b5a;
-    background: #fff0f1;
+    color: var(--red);
+    background: #FBEDEC;
     padding: 8px 10px;
-    border-radius: 8px;
+    border-radius: 7px;
     font-size: 10px;
     font-weight: 700;
+    transition: .2s;
 }
 
 .btn-delete:hover {
-    background: #d34b5a;
+    background: var(--red);
     color: white;
 }
 
 /* NOTIFIKASI */
-
 .alert {
-    padding: 13px 15px;
+    padding: 13px 16px;
     margin-bottom: 20px;
-    border-radius: 10px;
+    border-radius: 9px;
     font-size: 11px;
-    background: #e5f8ed;
-    color: #16834a;
+    background: #E8F3EA;
+    color: var(--green);
     font-weight: 600;
+    border: 1px solid #D4E9D8;
 }
 
 .alert.error {
-    background: #fff0f0;
-    color: #c43e4b;
+    background: #FBEDEC;
+    color: var(--red);
+    border-color: #F2D6D4;
 }
 
 .empty {
     text-align: center;
-    padding: 30px;
-    color: #999;
+    padding: 35px;
+    color: var(--muted);
 }
 
 .footer {
     text-align: center;
-    color: #aaa6b4;
+    color: var(--muted);
     font-size: 10px;
     margin-top: 28px;
+    padding: 15px;
 }
 
 /* RESPONSIVE */
-
-@media(max-width: 1100px) {
+@media(max-width: 1200px) {
     .content-grid {
         grid-template-columns: 1fr;
     }
 }
 
-@media(max-width: 700px) {
+@media(max-width: 850px) {
+    .sidebar {
+        width: 210px;
+    }
+
+    .main {
+        margin-left: 210px;
+        padding: 25px 20px;
+    }
+
     .stats {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, 1fr);
     }
 }
 
 @media(max-width: 600px) {
     .sidebar {
-        width: 70px;
-        padding: 20px 8px;
+        width: 65px;
+        padding: 18px 7px;
     }
 
     .logo {
         justify-content: center;
-        padding: 0;
+        padding: 0 0 22px;
     }
 
     .logo h2,
@@ -649,20 +684,37 @@ td:first-child {
     }
 
     .main {
-        margin-left: 70px;
+        margin-left: 65px;
         padding: 20px 12px;
     }
 
     .header {
         align-items: flex-start;
+        flex-direction: column;
     }
 
-    .admin {
-        padding: 8px;
+    .header h1 {
+        font-size: 23px;
+    }
+
+    .stats {
+        grid-template-columns: 1fr;
+    }
+
+    .banner {
+        padding: 23px 20px;
+    }
+
+    .banner h2 {
+        font-size: 19px;
     }
 
     .banner .coffee {
         display: none;
+    }
+
+    .panel {
+        padding: 17px;
     }
 
     .table-header {
@@ -674,13 +726,10 @@ td:first-child {
         width: 100%;
     }
 }
-
 </style>
 </head>
 
 <body>
-
-<div class="background-decoration">☕</div>
 
 <!-- SIDEBAR -->
 <aside class="sidebar">
@@ -723,7 +772,7 @@ td:first-child {
     <header class="header">
         <div>
             <h1>Manajemen Bahan Baku</h1>
-            <p>Kelola dan pantau persediaan bahan baku Polly Cafe</p>
+            <p>Kelola dan pantau persediaan bahan baku Polly Cafe.</p>
         </div>
 
         <div class="admin">
@@ -737,15 +786,16 @@ td:first-child {
 
     <!-- BANNER -->
     <section class="banner">
-        <h2>Persediaan Polly Cafe ☕</h2>
+        <h2>Persediaan Polly Cafe</h2>
         <p>
-            Pantau ketersediaan bahan baku dan pastikan kebutuhan operasional cafe tetap terpenuhi.
-            <br>
-            Kelola stok masuk dengan lebih mudah melalui sistem ini.
+            Pantau ketersediaan bahan baku dan pastikan kebutuhan
+            operasional cafe tetap terpenuhi. Kelola persediaan
+            dengan lebih mudah melalui sistem ini.
         </p>
         <div class="coffee">🫘</div>
     </section>
 
+    <!-- NOTIFIKASI -->
     <?php if ($pesan !== ""): ?>
         <div class="alert <?= $jenisPesan === 'error' ? 'error' : '' ?>">
             <?= htmlspecialchars($pesan) ?>
@@ -756,19 +806,25 @@ td:first-child {
     <section class="stats">
 
         <div class="stat-card">
-            <div class="icon purple">📦</div>
+            <div class="stat-top">
+                <div class="icon purple">📦</div>
+            </div>
             <h3>Total Bahan Baku</h3>
             <h2><?= $totalBahan ?></h2>
         </div>
 
         <div class="stat-card">
-            <div class="icon green">✓</div>
+            <div class="stat-top">
+                <div class="icon green">✓</div>
+            </div>
             <h3>Stok Aman</h3>
             <h2><?= $stokAman ?></h2>
         </div>
 
         <div class="stat-card">
-            <div class="icon orange">⚠️</div>
+            <div class="stat-top">
+                <div class="icon orange">⚠</div>
+            </div>
             <h3>Stok Menipis</h3>
             <h2><?= $stokMenipis ?></h2>
         </div>
@@ -781,10 +837,9 @@ td:first-child {
         <!-- FORM TAMBAH -->
         <div class="panel">
 
-            <h2 class="panel-title">✦ Tambah Bahan Baku</h2>
-
+            <h2 class="panel-title">Tambah Bahan Baku</h2>
             <p class="panel-subtitle">
-                Masukkan informasi bahan baku baru.
+                Masukkan informasi bahan baku baru ke dalam persediaan.
             </p>
 
             <form method="POST">
@@ -805,7 +860,7 @@ td:first-child {
                         type="number"
                         name="stok"
                         step="1"
-                        
+                        min="0"
                         placeholder="Contoh: 10"
                         required
                     >
@@ -827,7 +882,7 @@ td:first-child {
                         type="number"
                         name="stok_minimum"
                         step="1"
-                      
+                        min="0"
                         placeholder="Contoh: 2"
                         required
                     >
@@ -896,30 +951,22 @@ td:first-child {
                             <td>
                                 <strong>
                                     <?= htmlspecialchars(formatStok($item['stok'])) ?>
-                                 </strong>
+                                </strong>
                             </td>
 
                             <td>
                                 <?= htmlspecialchars($item['satuan']) ?>
                             </td>
 
-                           <td>
-                              <?= htmlspecialchars(formatStok($item['stok_minimum'])) ?>
+                            <td>
+                                <?= htmlspecialchars(formatStok($item['stok_minimum'])) ?>
                             </td>
 
                             <td>
                                 <?php if ($item['stok'] <= $item['stok_minimum']): ?>
-
-                                    <span class="badge warning">
-                                        ⚠ Menipis
-                                    </span>
-
+                                    <span class="badge warning">⚠ Menipis</span>
                                 <?php else: ?>
-
-                                    <span class="badge normal">
-                                        ✓ Aman
-                                    </span>
-
+                                    <span class="badge normal">✓ Aman</span>
                                 <?php endif; ?>
                             </td>
 
@@ -936,7 +983,7 @@ td:first-child {
                                         type="number"
                                         name="jumlah"
                                         step="1"
-                                        
+                                        min="0.01"
                                         placeholder="Jumlah"
                                         required
                                     >
@@ -993,12 +1040,10 @@ td:first-child {
 </main>
 
 <script>
-
 // Pencarian bahan baku
 document.getElementById("searchBahan").addEventListener("keyup", function() {
 
     let keyword = this.value.toLowerCase();
-
     let rows = document.querySelectorAll("#stockTable tbody tr");
 
     rows.forEach(function(row) {
@@ -1007,7 +1052,6 @@ document.getElementById("searchBahan").addEventListener("keyup", function() {
     });
 
 });
-
 </script>
 
 </body>
