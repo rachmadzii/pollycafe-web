@@ -412,13 +412,18 @@ function rupiah($angka) {
 }
 
 function statusLabel($status) {
-    return match (strtoupper($status)) {
-        "PENDING" => "Menunggu",
-        "PROSES" => "Diproses",
-        "SELESAI" => "Selesai",
-        "BATAL" => "Dibatalkan",
-        default => $status
-    };
+    switch (strtoupper($status)) {
+        case "PENDING":
+            return "Menunggu";
+        case "PROSES":
+            return "Diproses";
+        case "SELESAI":
+            return "Selesai";
+        case "BATAL":
+            return "Dibatalkan";
+        default:
+            return $status;
+    }
 }
 
 // ========================================
@@ -1153,13 +1158,21 @@ button:hover {
             <?php foreach ($pesanan as $p): ?>
 
                 <?php
-                $statusClass = match (strtoupper($p["status"])) {
-                    "PENDING" => "pending",
-                    "PROSES" => "proses",
-                    "SELESAI" => "selesai",
-                    "BATAL" => "batal",
-                    default => "pending"
-                };
+                $statusClass = "pending";
+                switch (strtoupper($p["status"])) {
+                    case "PENDING":
+                        $statusClass = "pending";
+                        break;
+                    case "PROSES":
+                        $statusClass = "proses";
+                        break;
+                    case "SELESAI":
+                        $statusClass = "selesai";
+                        break;
+                    case "BATAL":
+                        $statusClass = "batal";
+                        break;
+                }
                 ?>
 
                 <div class="order">
