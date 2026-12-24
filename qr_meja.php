@@ -11,8 +11,18 @@ $stmt = $pdo->query("
 
 $meja = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Alamat halaman pemesanan Polly Cafe
-$baseUrl = "http://192.168.100.11/polly_cafe/pelanggan/index.php?token=";
+// Gunakan alamat situs yang sedang membuka halaman QR agar tidak tetap
+// mengarah ke IP lokal lama saat aplikasi dibuka dari hosting atau IP lain.
+$scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    ? 'https'
+    : 'http';
+$host = $_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost';
+$projectDirectory = rtrim(
+    str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/qr_meja.php')),
+    '/'
+);
+$baseUrl = $scheme . '://' . $host
+    . $projectDirectory . '/pelanggan/index.php?token=';
 ?>
 
 <!DOCTYPE html>
